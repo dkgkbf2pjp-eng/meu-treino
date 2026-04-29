@@ -1,0 +1,572 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Treino">
+  <title>Treino Semanal</title>
+  <style>
+    :root {
+      --bg:#0C0C0D; --surface:#1C1C1E; --surface2:#2C2C2E; --surface3:#3A3A3C;
+      --gold:#D4AF37; --rust:#C0402A; --green:#30D158; --red:#FF453A; --orange:#FF9F0A;
+      --text:#F2F2F7; --muted:#8E8E93; --faint:#636366;
+      --border:rgba(255,255,255,0.08); --border2:rgba(255,255,255,0.12);
+      --day-color:#D4AF37;
+      --r:18px; --ri:12px; --rp:999px;
+      --safe-top:env(safe-area-inset-top,0px);
+      --safe-bot:env(safe-area-inset-bottom,0px);
+      --font:-apple-system,'SF Pro Display','SF Pro Text',BlinkMacSystemFont,'Helvetica Neue',sans-serif;
+    }
+    *,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+    html{height:100%;-webkit-text-size-adjust:none;scroll-behavior:smooth}
+    body{font-family:var(--font);background:var(--bg);color:var(--text);min-height:100dvh;
+         -webkit-font-smoothing:antialiased;overscroll-behavior:none;overflow-x:hidden}
+
+    /* APP SHELL */
+    #app{display:flex;flex-direction:column;min-height:100dvh;
+         padding-top:var(--safe-top);padding-bottom:calc(var(--safe-bot) + 76px)}
+
+    /* HEADER */
+    .hdr{position:sticky;top:0;z-index:100;padding:12px 20px 10px;
+         background:rgba(12,12,13,0.88);
+         backdrop-filter:blur(24px) saturate(180%);-webkit-backdrop-filter:blur(24px) saturate(180%);
+         border-bottom:.5px solid var(--border)}
+    .hdr-top{display:flex;align-items:center;justify-content:space-between;margin-bottom:6px}
+    .badge{font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;
+           padding:4px 11px;border-radius:var(--rp);background:var(--day-color);color:#000;
+           transition:background .3s ease}
+    .hdr-date{font-size:13px;color:var(--muted)}
+    .hdr-name{font-size:27px;font-weight:700;letter-spacing:-.5px;line-height:1.1}
+    .hdr-sub{font-size:13px;color:var(--muted);margin-top:2px}
+    .prog-wrap{display:flex;align-items:center;gap:10px;margin-top:9px}
+    .prog-bg{flex:1;height:4px;background:var(--surface3);border-radius:var(--rp);overflow:hidden}
+    .prog-fill{height:100%;background:var(--day-color);border-radius:var(--rp);
+               transition:width .45s cubic-bezier(.34,1.56,.64,1),background .3s ease;width:0}
+    .prog-txt{font-size:12px;color:var(--muted);min-width:36px;text-align:right;
+              font-variant-numeric:tabular-nums}
+
+    /* CONTENT */
+    .content{flex:1;padding:14px 14px 0;overflow-y:auto}
+    .content::-webkit-scrollbar{display:none}
+    .content{-ms-overflow-style:none;scrollbar-width:none}
+
+    /* SECTION LABEL */
+    .sec-hdr{font-size:11.5px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;
+             color:var(--faint);padding:0 4px;margin-top:20px;margin-bottom:8px}
+
+    /* EXERCISE CARD */
+    .ex-card{background:var(--surface);border-radius:var(--r);padding:15px;margin-bottom:9px;
+             border:1px solid var(--border);transition:background .35s ease,border-color .35s ease;
+             position:relative;overflow:hidden;-webkit-tap-highlight-color:transparent}
+    .ex-card.done{background:rgba(48,209,88,.1);border-color:rgba(48,209,88,.28)}
+    .ex-card.done::before{content:'';position:absolute;top:0;left:0;right:0;height:2px;background:var(--green)}
+    .card-row{display:flex;align-items:flex-start;justify-content:space-between;margin-bottom:11px}
+    .card-name{font-size:16px;font-weight:600;color:var(--text);line-height:1.2}
+    .card-note{font-size:13px;color:var(--muted);margin-top:2px}
+    .check-icon{width:22px;height:22px;border-radius:50%;background:var(--green);
+                display:flex;align-items:center;justify-content:center;
+                opacity:0;transform:scale(.4);transition:opacity .3s,transform .35s cubic-bezier(.34,1.56,.64,1);
+                flex-shrink:0}
+    .ex-card.done .check-icon{opacity:1;transform:scale(1)}
+    .check-icon svg{width:12px;height:12px;stroke:#000;fill:none;stroke-width:2.8;
+                   stroke-linecap:round;stroke-linejoin:round}
+    .sets-row{display:flex;align-items:center;gap:7px}
+    .sets-lbl{font-size:10.5px;font-weight:600;letter-spacing:.05em;text-transform:uppercase;
+              color:var(--faint);margin-right:3px}
+    .dot{width:34px;height:34px;border-radius:50%;border:2px solid var(--surface3);background:transparent;
+         cursor:pointer;display:flex;align-items:center;justify-content:center;
+         transition:all .22s cubic-bezier(.34,1.56,.64,1);-webkit-tap-highlight-color:transparent;
+         font-size:12px;font-weight:700;color:var(--faint);user-select:none}
+    .dot:active{transform:scale(.87)}
+    .dot.on{border-color:var(--day-color);background:var(--day-color);color:#000}
+    .ex-card.done .dot.on{border-color:var(--green);background:var(--green);color:#000}
+    @keyframes pop{0%{transform:scale(1)}50%{transform:scale(1.32)}100%{transform:scale(1)}}
+    .dot.popping{animation:pop .28s cubic-bezier(.34,1.56,.64,1)}
+    @keyframes cardpop{0%,100%{transform:scale(1)}50%{transform:scale(1.025)}}
+    .ex-card.popping{animation:cardpop .4s ease}
+
+    /* CARDIO BANNER */
+    .cardio-band{background:linear-gradient(135deg,rgba(255,159,10,.14),rgba(255,69,58,.08));
+                 border:1px solid rgba(255,159,10,.3);border-radius:var(--r);
+                 padding:13px 15px;margin-bottom:9px;display:flex;align-items:center;gap:12px}
+    .cardio-ico{width:42px;height:42px;border-radius:11px;background:rgba(255,159,10,.2);
+                display:flex;align-items:center;justify-content:center;font-size:22px;flex-shrink:0}
+    .cardio-title{font-size:14px;font-weight:600;color:var(--text)}
+    .cardio-desc{font-size:12.5px;color:var(--muted);margin-top:2px}
+    .cardio-when{font-size:11px;color:var(--faint);margin-top:2px}
+
+    /* BONUS BLOCK */
+    .bonus-block{background:linear-gradient(135deg,rgba(212,175,55,.1),rgba(192,64,42,.07));
+                 border:1px solid rgba(212,175,55,.22);border-radius:var(--r);
+                 padding:13px;margin-bottom:9px}
+    .bonus-title{font-size:13.5px;font-weight:700;color:var(--gold);margin-bottom:10px;
+                 display:flex;align-items:center;gap:6px}
+    .bonus-ex{background:rgba(255,255,255,.05);border-radius:var(--ri);padding:12px 13px;margin-bottom:8px}
+    .bonus-ex:last-child{margin-bottom:0}
+
+    /* LOGIC ACCORDION */
+    .logic-card{background:var(--surface);border-radius:var(--r);padding:14px 16px;
+                margin-top:4px;margin-bottom:24px;border:1px solid var(--border)}
+    .logic-hdr{display:flex;align-items:center;justify-content:space-between;cursor:pointer;
+               -webkit-tap-highlight-color:transparent}
+    .logic-lbl{font-size:12.5px;font-weight:600;color:var(--muted)}
+    .logic-arr{font-size:11px;color:var(--faint);transition:transform .22s ease}
+    .logic-arr.open{transform:rotate(180deg)}
+    .logic-body{font-size:13px;color:var(--muted);line-height:1.7;margin-top:9px;display:none}
+    .logic-body.open{display:block}
+
+    /* COMPLETE BANNER */
+    .done-banner{background:linear-gradient(135deg,rgba(48,209,88,.14),rgba(48,209,88,.05));
+                 border:1px solid rgba(48,209,88,.28);border-radius:var(--r);
+                 padding:16px 18px;margin-bottom:16px;display:none;
+                 align-items:center;gap:14px}
+    .done-banner.show{display:flex;animation:fadein .5s cubic-bezier(.34,1.56,.64,1)}
+    @keyframes fadein{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:translateY(0)}}
+    .trophy{font-size:38px;line-height:1;flex-shrink:0}
+    .done-title{font-size:16px;font-weight:700;color:var(--green)}
+    .done-sub{font-size:13px;color:var(--muted);margin-top:2px}
+
+    /* SPECIAL DAYS */
+    .special{display:flex;flex-direction:column;align-items:center;justify-content:center;
+             padding:48px 28px;text-align:center}
+    .sp-emoji{font-size:68px;line-height:1;margin-bottom:18px}
+    .sp-title{font-size:26px;font-weight:700;margin-bottom:8px}
+    .sp-sub{font-size:15px;color:var(--muted);margin-bottom:24px;max-width:280px;line-height:1.5}
+    .tip-card{background:var(--surface);border-radius:var(--r);padding:6px 0;
+              width:100%;max-width:360px;border:1px solid var(--border);text-align:left}
+    .tip-row{display:flex;align-items:flex-start;gap:12px;padding:12px 16px;
+             border-bottom:.5px solid var(--border)}
+    .tip-row:last-child{border-bottom:none}
+    .tip-ico{font-size:22px;line-height:1;margin-top:1px}
+    .tip-name{font-size:14px;font-weight:600;color:var(--text)}
+    .tip-desc{font-size:13px;color:var(--muted);margin-top:2px;line-height:1.5}
+    .act-card{background:var(--surface);border-radius:var(--r);padding:6px 0;
+              width:100%;max-width:360px;border:1px solid var(--border);text-align:left;margin-top:14px}
+    .act-row{display:flex;align-items:center;gap:12px;padding:12px 16px;
+             border-bottom:.5px solid var(--border)}
+    .act-row:last-child{border-bottom:none}
+    .act-ico{width:42px;height:42px;border-radius:11px;background:rgba(255,159,10,.18);
+             display:flex;align-items:center;justify-content:center;font-size:22px;flex-shrink:0}
+    .act-name{font-size:15px;font-weight:500;color:var(--text)}
+    .act-dur{font-size:13px;color:var(--muted);margin-top:1px}
+    .act-dur-badge{background:rgba(255,159,10,.15);color:var(--orange);font-size:11px;font-weight:700;
+                   padding:2px 8px;border-radius:var(--rp);letter-spacing:.04em;margin-left:auto}
+
+    /* TIMER OVERLAY */
+    .timer-wrap{position:fixed;bottom:calc(76px + var(--safe-bot));left:14px;right:14px;
+                z-index:200;pointer-events:none;
+                transform:translateY(130%);transition:transform .42s cubic-bezier(.34,1.56,.64,1)}
+    .timer-wrap.show{transform:translateY(0);pointer-events:all}
+    .timer-card{background:var(--surface2);border-radius:22px;padding:14px 18px;
+                border:1px solid var(--border2);display:flex;align-items:center;gap:14px;
+                box-shadow:0 10px 40px rgba(0,0,0,.7)}
+    .t-circle{position:relative;width:58px;height:58px;flex-shrink:0}
+    .t-circle svg{transform:rotate(-90deg);width:58px;height:58px}
+    .t-circle .track{fill:none;stroke:var(--surface3);stroke-width:3.5}
+    .t-circle .fill{fill:none;stroke:var(--day-color);stroke-width:3.5;stroke-linecap:round;
+                    stroke-dasharray:150.796;stroke-dashoffset:0;
+                    transition:stroke-dashoffset 1s linear,stroke .3s ease}
+    .t-circle.red .fill{stroke:var(--red)}
+    .t-num{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);
+           font-size:15px;font-weight:700;font-variant-numeric:tabular-nums;color:var(--text)}
+    .t-circle.red .t-num{color:var(--red)}
+    .t-info{flex:1;overflow:hidden}
+    .t-lbl{font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:.06em;color:var(--muted)}
+    .t-ex{font-size:14px;font-weight:600;color:var(--text);margin-top:2px;
+          white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+    .t-btns{display:flex;gap:8px}
+    .t-btn{width:38px;height:38px;border-radius:50%;border:none;cursor:pointer;
+           display:flex;align-items:center;justify-content:center;
+           -webkit-tap-highlight-color:transparent;font-size:17px;transition:opacity .15s}
+    .t-btn:active{opacity:.7}
+    .t-rst{background:var(--surface3);color:var(--text)}
+    .t-cls{background:rgba(255,69,58,.18);color:var(--red)}
+
+    /* BOTTOM NAV */
+    .nav{position:fixed;bottom:0;left:0;right:0;z-index:100;
+         background:rgba(12,12,13,.92);backdrop-filter:blur(24px) saturate(180%);
+         -webkit-backdrop-filter:blur(24px) saturate(180%);
+         border-top:.5px solid var(--border);
+         padding:10px 8px calc(10px + var(--safe-bot));
+         display:flex;align-items:center;justify-content:space-around}
+    .nav-d{display:flex;flex-direction:column;align-items:center;gap:5px;
+           cursor:pointer;-webkit-tap-highlight-color:transparent;
+           padding:5px 8px;border-radius:10px;min-width:42px}
+    .nav-d:active{background:rgba(255,255,255,.07)}
+    .nav-dot{width:7px;height:7px;border-radius:50%;background:var(--surface3);
+             transition:all .28s cubic-bezier(.34,1.56,.64,1)}
+    .nav-d.active .nav-dot{transform:scale(1.45);background:var(--day-color)}
+    .nav-lbl{font-size:9.5px;font-weight:600;text-transform:uppercase;letter-spacing:.04em;color:var(--faint)}
+    .nav-d.active .nav-lbl{color:var(--day-color)}
+    .nav-today{width:4px;height:4px;border-radius:50%;background:var(--day-color);
+               position:absolute;top:-6px;opacity:0}
+    .nav-d.today .nav-today{opacity:1}
+
+    /* PULSE ANIM FOR TIMER */
+    @keyframes pulse{0%,100%{box-shadow:0 0 0 0 rgba(255,69,58,.4)}
+                     50%{box-shadow:0 0 0 8px rgba(255,69,58,0)}}
+    .t-circle.red{animation:pulse 1s ease-in-out infinite}
+  </style>
+</head>
+<body>
+<div id="app">
+  <header class="hdr">
+    <div class="hdr-top">
+      <span class="badge" id="badge">PUSH</span>
+      <span class="hdr-date" id="hdr-date">—</span>
+    </div>
+    <h1 class="hdr-name" id="hdr-name">—</h1>
+    <p class="hdr-sub" id="hdr-sub">—</p>
+    <div class="prog-wrap" id="prog-wrap">
+      <div class="prog-bg"><div class="prog-fill" id="prog-fill"></div></div>
+      <span class="prog-txt" id="prog-txt">0/0</span>
+    </div>
+  </header>
+
+  <main class="content" id="content"></main>
+
+  <div class="timer-wrap" id="t-wrap">
+    <div class="timer-card">
+      <div class="t-circle" id="t-circle">
+        <svg viewBox="0 0 58 58">
+          <circle class="track" cx="29" cy="29" r="24"/>
+          <circle class="fill" id="t-fill" cx="29" cy="29" r="24"/>
+        </svg>
+        <span class="t-num" id="t-num">1:30</span>
+      </div>
+      <div class="t-info">
+        <div class="t-lbl">Descanso</div>
+        <div class="t-ex" id="t-ex">—</div>
+      </div>
+      <div class="t-btns">
+        <button class="t-btn t-rst" onclick="resetTimer()" title="Reiniciar">↺</button>
+        <button class="t-btn t-cls" onclick="dismissTimer()" title="Fechar">✕</button>
+      </div>
+    </div>
+  </div>
+
+  <nav class="nav" id="nav"></nav>
+</div>
+
+<script>
+const DAYS_FULL=['Domingo','Segunda-feira','Terça-feira','Quarta-feira','Quinta-feira','Sexta-feira','Sábado'];
+const DAYS_SHORT=['Dom','Seg','Ter','Qua','Qui','Sex','Sáb'];
+const MONTHS=['jan','fev','mar','abr','mai','jun','jul','ago','set','out','nov','dez'];
+const CIRC=150.796,TOTAL=90;
+
+const W={
+  0:{type:'rest',label:'Rest',color:'#636366',name:'Descanso'},
+  1:{type:'train',label:'Push',color:'#D4AF37',name:'Peito · Tríceps · Ombro',sub:'Push 1',
+     exercises:[
+       {id:'m1',name:'Supino Reto',note:'Barra',sets:4},
+       {id:'m2',name:'Supino Inclinado',note:'Halteres',sets:4},
+       {id:'m3',name:'Peck Deck',note:'Voador',sets:3},
+       {id:'m4',name:'Desenvolvimento',note:'Halteres',sets:3},
+       {id:'m5',name:'Tríceps Corda',note:'Polia',sets:3},
+       {id:'m6',name:'Tríceps Francês',note:'',sets:3}
+     ],
+     bonus:{title:'🍑 Glute Finisher',exs:[
+       {id:'mb1',name:'Elevação de Quadril',note:'Hip Thrust · 3×15',sets:3},
+       {id:'mb2',name:'Abdução de Quadril',note:'Máquina · 3×15',sets:3}
+     ]},
+     logic:'Compostos pesados de peito → Ombro entra já pré-ativado → Finaliza com isolamento de tríceps'},
+  2:{type:'train',label:'Pull',color:'#C0402A',name:'Costas · Post. Ombro · Antebraço',sub:'Pull 1',
+     cardio:{title:'🏃 Cardio Leve',desc:'15 min · Esteira ou bike · Baixa intensidade',when:'Antes ou após o treino'},
+     exercises:[
+       {id:'t1',name:'Barra Fixa',note:'ou Pulldown se necessário',sets:4},
+       {id:'t2',name:'Remada Curvada',note:'Barra ou máquina',sets:4},
+       {id:'t3',name:'Remada Unilateral',note:'Polia média',sets:3},
+       {id:'t4',name:'Crucifixo Inverso',note:'Máquina ou halter',sets:3},
+       {id:'t5',name:'Rosca Inversa',note:'Barra ou Scott',sets:3},
+       {id:'t6',name:'Flexão de Punho',note:'Antebraço',sets:3}
+     ],
+     logic:'Puxada vertical (largura) → Remadas (espessura) → Post. ombro estabiliza escápula → Antebraço no final (evita falha precoce)'},
+  3:{type:'train',label:'Lower',color:'#D4AF37',name:'Pernas Completo',sub:'Quad · Post · Glúteos · Panturrilha',
+     cardio:{title:'🚴 Cardio Moderado',desc:'20 min · Bike ou elíptico · Intensidade moderada',when:'Após o treino de pernas'},
+     exercises:[
+       {id:'w1',name:'Agachamento Livre',note:'ou Leg Press 45°',sets:4},
+       {id:'w2',name:'Afundo Búlgaro',note:'Unilateral · equilíbrio + estabilidade',sets:3},
+       {id:'w3',name:'Stiff / RDL',note:'Posterior pesado antes do isolamento',sets:4},
+       {id:'w4',name:'Cadeira Flexora',note:'Isolamento posterior',sets:3},
+       {id:'w5',name:'Cadeira Extensora',note:'Isolamento quadríceps',sets:3},
+       {id:'w6',name:'Panturrilha em Pé',note:'Fecha o treino',sets:4}
+     ],
+     bonus:{title:'💪 Bônus — DB Pullover',exs:[
+       {id:'wb1',name:'DB Pullover',note:'Halter · Ativa serrátil + peito · 3×12',sets:3}
+     ]},
+     logic:'Multiarticular pesado → Unilateral (equilíbrio) → Posterior pesado → Isoladores → Panturrilha fecha'},
+  4:{type:'train',label:'Sculpt',color:'#C0402A',name:'Peito · Ombro Completo · Tríceps',sub:'Push 2',
+     exercises:[
+       {id:'h1',name:'Supino Declinado',note:'',sets:4},
+       {id:'h2',name:'Crucifixo com Halteres',note:'',sets:3},
+       {id:'h3',name:'Elevação Lateral',note:'',sets:3},
+       {id:'h4',name:'Face Pull',note:'',sets:3},
+       {id:'h5',name:'Tríceps Invertido',note:'Polia',sets:3},
+       {id:'h6',name:'Tríceps Corda',note:'',sets:3},
+       {id:'h7',name:'Dead Bug',note:'Abdômen · Core',sets:3}
+     ],
+     logic:'Menos carga que segunda (controle de fadiga) → Foco ombro lateral + posterior → Sem elevação frontal → Core no final'},
+  5:{type:'train',label:'Flex',color:'#D4AF37',name:'Costas · Trapézio · Bíceps',sub:'Pull 2',
+     cardio:{title:'🔥 Cardio Finisher',desc:'15 min · HIIT leve ou esteira · Após o treino',when:'Ao final do treino'},
+     exercises:[
+       {id:'f1',name:'Remada Articulada',note:'Pegada neutra',sets:4},
+       {id:'f2',name:'Remada Baixa',note:'Polia',sets:4},
+       {id:'f3',name:'Encolhimento — Trapézio',note:'Halter ou barra',sets:3},
+       {id:'f4',name:'Rosca Inclinado 45°',note:'',sets:3},
+       {id:'f5',name:'Rosca Scott',note:'Barra W',sets:3},
+       {id:'f6',name:'Rosca Martelo',note:'',sets:3}
+     ],
+     logic:'Foco em espessura (remadas) → Trapézio após estabilizadores ativados → Bíceps no final (pré-exausto = mais estímulo com menos carga)'},
+  6:{type:'cardio',label:'Cardio',color:'#FF9F0A',name:'Cardio Full'}
+};
+
+// STATE
+let cur=new Date().getDay(), sets={};
+let timer={on:false,rem:TOTAL,iv:null,ex:''};
+
+function allEx(day){const w=W[day];if(w.type!=='train')return [];
+  return [...(w.exercises||[]),...((w.bonus||{}).exs||[])]}
+function findEx(id){for(let d=0;d<7;d++){const r=allEx(d).find(e=>e.id===id);if(r)return r;}return null}
+
+// RENDER NAV
+function renderNav(){
+  const today=new Date().getDay();
+  document.getElementById('nav').innerHTML=DAYS_SHORT.map((lbl,i)=>{
+    const w=W[i];
+    const isAct=i===cur;
+    return `<div class="nav-d${isAct?' active':''}${i===today?' today':''}"
+                 style="--day-color:${w.color}" onclick="switchDay(${i})" role="button">
+              <div class="nav-dot"></div>
+              <span class="nav-lbl">${lbl}</span>
+            </div>`;
+  }).join('');}
+
+// RENDER DAY
+function renderDay(day){
+  const w=W[day];
+  document.documentElement.style.setProperty('--day-color',w.color);
+  const now=new Date();
+  document.getElementById('badge').textContent=w.label;
+  document.getElementById('badge').style.background=w.color;
+  document.getElementById('hdr-date').textContent=`${now.getDate()} ${MONTHS[now.getMonth()]} ${now.getFullYear()}`;
+  document.getElementById('hdr-name').textContent=DAYS_FULL[day];
+  const pw=document.getElementById('prog-wrap');
+
+  if(w.type==='rest'){
+    document.getElementById('hdr-sub').textContent='Dia de descanso — recupere-se!';
+    pw.style.display='none';
+    document.getElementById('content').innerHTML=`
+      <div class="special">
+        <div class="sp-emoji">😴</div>
+        <h2 class="sp-title">Descanso Ativo</h2>
+        <p class="sp-sub">Recuperação é parte do treino. Respeite o processo e volte mais forte.</p>
+        <div class="tip-card">
+          <div class="tip-row"><span class="tip-ico">💤</span><div>
+            <div class="tip-name">Priorize o sono</div>
+            <div class="tip-desc">7–9h · Crescimento muscular e recuperação hormonal ocorrem durante o sono.</div>
+          </div></div>
+          <div class="tip-row"><span class="tip-ico">💧</span><div>
+            <div class="tip-name">Hidratação</div>
+            <div class="tip-desc">Mínimo 2–3L de água · Eletrólitos ajudam na recuperação muscular.</div>
+          </div></div>
+          <div class="tip-row"><span class="tip-ico">🥩</span><div>
+            <div class="tip-name">Proteína &amp; nutrição</div>
+            <div class="tip-desc">1,8–2,2g de proteína por kg · Carboidratos repõem glicogênio muscular.</div>
+          </div></div>
+          <div class="tip-row"><span class="tip-ico">🧘</span><div>
+            <div class="tip-name">Mobilidade leve</div>
+            <div class="tip-desc">Alongamento suave ou caminhada 20 min · Reduz DOMS e melhora circulação.</div>
+          </div></div>
+          <div class="tip-row"><span class="tip-ico">🧊</span><div>
+            <div class="tip-name">Crioterapia opcional</div>
+            <div class="tip-desc">Banho frio ou gelo local em áreas sobrecarregadas, 10–15 min.</div>
+          </div></div>
+        </div>
+      </div>`;return;}
+
+  if(w.type==='cardio'){
+    document.getElementById('hdr-sub').textContent='Cardio Full · Condicionamento cardiovascular';
+    pw.style.display='none';
+    document.getElementById('content').innerHTML=`
+      <div class="special">
+        <div class="sp-emoji">🔥</div>
+        <h2 class="sp-title">Cardio Full</h2>
+        <p class="sp-sub">Foco no condicionamento. Escolha uma ou combine atividades abaixo.</p>
+        <div class="act-card">
+          <div class="act-row"><div class="act-ico">🏃</div><div style="flex:1">
+            <div class="act-name">Corrida / Esteira</div>
+            <div class="act-dur">Ritmo moderado-intenso</div>
+          </div><span class="act-dur-badge">30–40 min</span></div>
+          <div class="act-row"><div class="act-ico">🚴</div><div style="flex:1">
+            <div class="act-name">Bike / Spinning</div>
+            <div class="act-dur">Sprints intercalados</div>
+          </div><span class="act-dur-badge">30–45 min</span></div>
+          <div class="act-row"><div class="act-ico">🏊</div><div style="flex:1">
+            <div class="act-name">Natação</div>
+            <div class="act-dur">Low-impact · excelente recuperação</div>
+          </div><span class="act-dur-badge">30–40 min</span></div>
+          <div class="act-row"><div class="act-ico">⚡</div><div style="flex:1">
+            <div class="act-name">HIIT</div>
+            <div class="act-dur">Tabata ou circuito · Alta intensidade</div>
+          </div><span class="act-dur-badge">20–25 min</span></div>
+          <div class="act-row"><div class="act-ico">🧗</div><div style="flex:1">
+            <div class="act-name">Elíptico / Remo</div>
+            <div class="act-dur">Full body · baixo impacto</div>
+          </div><span class="act-dur-badge">35–45 min</span></div>
+        </div>
+        <div class="tip-card" style="margin-top:14px">
+          <div class="tip-row"><span class="tip-ico">🎯</span><div>
+            <div class="tip-name">FC alvo</div>
+            <div class="tip-desc">Moderado: 60–70% FC máx · Intenso: 75–85% FC máx</div>
+          </div></div>
+          <div class="tip-row"><span class="tip-ico">💧</span><div>
+            <div class="tip-name">Hidrate-se antes, durante e após</div>
+            <div class="tip-desc">Pequenos goles a cada 15 min durante a atividade.</div>
+          </div></div>
+          <div class="tip-row"><span class="tip-ico">🔄</span><div>
+            <div class="tip-name">Aquecimento + desaquecimento</div>
+            <div class="tip-desc">5 min leve + 5 min de volta à calma para cada sessão.</div>
+          </div></div>
+        </div>
+      </div>`;return;}
+
+  // TRAINING DAY
+  document.getElementById('hdr-sub').textContent=`${w.sub} · ${w.name}`;
+  pw.style.display='flex';
+  let html='';
+
+  if(w.cardio){html+=`
+    <div class="cardio-band">
+      <div class="cardio-ico">🏃</div>
+      <div>
+        <div class="cardio-title">${w.cardio.title}</div>
+        <div class="cardio-desc">${w.cardio.desc}</div>
+        <div class="cardio-when">${w.cardio.when}</div>
+      </div>
+    </div>`;}
+
+  html+=`<div class="sec-hdr">Exercícios</div>`;
+  w.exercises.forEach(ex=>{html+=exCard(ex);});
+
+  if(w.bonus){
+    html+=`<div class="sec-hdr" style="margin-top:22px">${w.bonus.title}</div>`;
+    html+=`<div class="bonus-block">`;
+    w.bonus.exs.forEach(ex=>{html+=`<div class="bonus-ex">${exCard(ex,true)}</div>`;});
+    html+=`</div>`;}
+
+  html+=`<div class="done-banner" id="done-banner">
+    <span class="trophy">🏆</span>
+    <div><div class="done-title">Treino Concluído!</div>
+    <div class="done-sub">Excelente! Descanse, hidrate-se e coma proteína.</div></div>
+  </div>`;
+
+  if(w.logic){html+=`
+    <div class="logic-card" onclick="toggleLogic(this)">
+      <div class="logic-hdr">
+        <span class="logic-lbl">💡 Lógica do Treino</span>
+        <span class="logic-arr">▼</span>
+      </div>
+      <div class="logic-body">${w.logic}</div>
+    </div>`;}
+
+  document.getElementById('content').innerHTML=html;
+  document.getElementById('content').scrollTop=0;
+  updateProg(day);}
+
+function exCard(ex,bare=false){
+  const done=Array.from({length:ex.sets},(_,i)=>!!sets[`${ex.id}-${i}`]);
+  const all=done.every(Boolean);
+  const dots=done.map((on,i)=>`<button class="dot${on?' on':''}" 
+    onclick="tapDot('${ex.id}',${i},this)" aria-label="Série ${i+1}">${on?'✓':i+1}</button>`).join('');
+  return `<div class="ex-card${all?' done':''}" id="c-${ex.id}">
+    <div class="card-row">
+      <div><div class="card-name">${ex.name}</div>${ex.note?`<div class="card-note">${ex.note}</div>`:''}</div>
+      <div class="check-icon"><svg viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg></div>
+    </div>
+    <div class="sets-row"><span class="sets-lbl">Séries</span>${dots}</div>
+  </div>`;}
+
+function tapDot(exId,idx,el){
+  const key=`${exId}-${idx}`;
+  const was=!!sets[key];
+  sets[key]=!was;
+  el.classList.toggle('on',!was);
+  el.textContent=!was?'✓':idx+1;
+  el.classList.add('popping');
+  setTimeout(()=>el.classList.remove('popping'),300);
+  if(!was){
+    const card=document.getElementById(`c-${exId}`);
+    const name=card.querySelector('.card-name').textContent;
+    startTimer(name);
+    if(navigator.vibrate)navigator.vibrate(40);}
+  const ex=findEx(exId);
+  if(ex){
+    const allOn=Array.from({length:ex.sets},(_,i)=>!!sets[`${exId}-${i}`]).every(Boolean);
+    const card=document.getElementById(`c-${exId}`);
+    card.classList.toggle('done',allOn);
+    if(allOn){card.classList.add('popping');setTimeout(()=>card.classList.remove('popping'),400);
+      if(navigator.vibrate)navigator.vibrate([60,30,60]);}
+  }
+  updateProg(cur);}
+
+function updateProg(day){
+  const all=allEx(day);if(!all.length)return;
+  let tot=0,done=0,doneCds=0;
+  all.forEach(ex=>{
+    tot+=ex.sets;let exDone=0;
+    for(let i=0;i<ex.sets;i++){if(sets[`${ex.id}-${i}`]){done++;exDone++;}}
+    if(exDone===ex.sets)doneCds++;});
+  const pct=tot?done/tot*100:0;
+  document.getElementById('prog-fill').style.width=pct+'%';
+  document.getElementById('prog-txt').textContent=`${doneCds}/${all.length}`;
+  const banner=document.getElementById('done-banner');
+  if(banner&&doneCds===all.length&&all.length>0)banner.classList.add('show');}
+
+function toggleLogic(card){
+  const arr=card.querySelector('.logic-arr');
+  const body=card.querySelector('.logic-body');
+  arr.classList.toggle('open');body.classList.toggle('open');}
+
+// TIMER
+function startTimer(name){
+  clearInterval(timer.iv);
+  timer.on=true;timer.rem=TOTAL;timer.ex=name;
+  document.getElementById('t-ex').textContent=name;
+  document.getElementById('t-wrap').classList.add('show');
+  updateTimerUI();
+  timer.iv=setInterval(()=>{
+    timer.rem--;updateTimerUI();
+    if(timer.rem<=0){clearInterval(timer.iv);
+      if(navigator.vibrate)navigator.vibrate([100,60,100,60,100]);
+      setTimeout(dismissTimer,1800);}},1000);}
+
+function updateTimerUI(){
+  const r=timer.rem;
+  const m=Math.floor(r/60),s=r%60;
+  document.getElementById('t-num').textContent=`${m}:${s.toString().padStart(2,'0')}`;
+  const offset=CIRC*(1-r/TOTAL);
+  document.getElementById('t-fill').style.strokeDashoffset=offset;
+  document.getElementById('t-fill').style.stroke=r<=10?'var(--red)':'var(--day-color)';
+  const tc=document.getElementById('t-circle');
+  tc.classList.toggle('red',r<=10);}
+
+function resetTimer(){
+  timer.rem=TOTAL;updateTimerUI();
+  clearInterval(timer.iv);
+  timer.iv=setInterval(()=>{
+    timer.rem--;updateTimerUI();
+    if(timer.rem<=0){clearInterval(timer.iv);setTimeout(dismissTimer,1800);}},1000);}
+
+function dismissTimer(){
+  clearInterval(timer.iv);timer.on=false;
+  document.getElementById('t-wrap').classList.remove('show');}
+
+function switchDay(d){cur=d;renderNav();renderDay(d);}
+
+// INIT
+renderNav();renderDay(cur);
+</script>
+</body>
+</html>
